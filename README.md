@@ -1,29 +1,50 @@
-#  Employee Salary Prediction API
+# Salary Insight API: End-to-End ML Pipeline
 
-Este proyecto implementa un sistema de Inteligencia Artificial capaz de predecir el salario de un empleado basado en su **edad** y **departamento**. El proyecto abarca desde el entrenamiento del modelo (Machine Learning Pipeline) hasta su exposición mediante una **API REST**.
+Este proyecto implementa una solución integral de **Machine Learning** para la estimación de salarios corporativos. El sistema abarca desde el procesamiento de datos crudos hasta el despliegue de una interfaz de predicción funcional basada en microservicios.
 
-##  Decisiones Técnicas
+## Características Técnicas
 
-- **Modelo:** Regresión Lineal (`Scikit-Learn`). Se eligió por su rapidez y, sobre todo, por su alta **explicabilidad** a través de coeficientes.
-- **Preprocesamiento:** Se aplicó **One-Hot Encoding** para convertir variables categóricas (departamentos) en numéricas, permitiendo que el modelo matemático las procese.
-- **API:** Desarrollada con `FastAPI` (Python), seleccionada por su validación automática de tipos de datos y su generación automática de documentación interactiva.
+El proyecto destaca por implementar un flujo de trabajo de ciencia de datos robusto y profesional:
 
-##  Resultados del Modelo (Análisis Técnico)
+*   **Ingeniería de Variables (Feature Engineering):** Implementación de segmentación demográfica mediante la creación de grupos de edad (Joven, Adulto, Senior) para capturar patrones no lineales en los datos salariales.
+*   **Optimización de Hiperparámetros:** Uso de `GridSearchCV` para la sintonización automática del algoritmo **Random Forest**, garantizando la selección de la configuración más eficiente (n_estimators, max_depth, etc.).
+*   **Validación Cruzada (K-Fold CV):** Sistema de validación con 5 particiones para asegurar que el modelo tenga una alta capacidad de generalización y mitigar el sobreajuste (*overfitting*).
+*   **Preprocesamiento Automatizado:** Uso de `StandardScaler` para la normalización de variables numéricas, asegurando que el modelo sea agnóstico a las escalas de entrada.
+*   **Arquitectura de Microservicio:** API REST desarrollada con **FastAPI**, optimizada para una respuesta inmediata y documentación automática.
 
-Tras el último entrenamiento realizado, el modelo arrojó las siguientes métricas:
+## 🛠️ Stack Tecnológico
 
-- **MAE (Error Medio Absoluto):** 310.27 (En promedio, las predicciones tienen una variación de $310).
-- **R2 Score:** 0.36 (Un punto de partida sólido que explica el 36% de la varianza de los datos).
+*   **Lenguaje:** Python 3.14
+*   **Machine Learning:** Scikit-Learn, Pandas, NumPy
+*   **Serialización:** Joblib
+*   **Servidor Web:** FastAPI, Uvicorn
 
-### 🔹 Importancia de Variables (Coeficientes)
-Los coeficientes nos indican cómo afecta cada variable al salario final:
-- **Edad:** **+58.38** (Por cada año de edad, el salario estimado sube $58.38).
-- **Ventas:** **+190.36** (Es el departamento con mayor impacto positivo en el sueldo base).
-- **Marketing:** **-118.02** (Impacto relativo respecto a la media del dataset).
 
-## 🛠️ Instalación y Uso
+##   Guía de Uso
+1. Preparación y Entrenamiento
+Para procesar los datos, ejecutar la optimización de parámetros y generar los artefactos finales del modelo:
 
-### 1. Preparar el entorno
-Asegúrate de tener Python instalado y las librerías necesarias:
-```bash
-pip install fastapi uvicorn pandas scikit-learn joblib
+Bash
+python src/modelo_ml.py
+2. Despliegue de la API
+Para iniciar el servicio de predicción en un entorno local:
+
+Bash
+uvicorn src.app:app --reload
+3. Interfaz de Pruebas
+Una vez iniciada la API, puedes acceder a la documentación interactiva (Swagger UI) y realizar pruebas de inferencia en tiempo real en:
+http://127.0.0.1:8000/docs
+
+##  Estructura del Repositorio
+
+```text
+ML-Driven Salary API/
+├── data/
+│   ├── empleados.csv         # Dataset de entrenamiento (30 registros)
+│   ├── modelo_salarios.pkl   # Modelo optimizado exportado
+│   └── scaler_salarios.pkl   # Escalador de variables guardado
+├── src/
+│   ├── modelo_ml.py          # Pipeline de entrenamiento y optimización
+│   └── app.py                # Servidor de producción (API)
+└── README.md                 # Documentación técnica
+
