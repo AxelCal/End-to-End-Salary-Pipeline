@@ -1,124 +1,85 @@
 import pandas as pd
 import joblib
-from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, r2_score
 import os
+from sklearn.model_selection import train_test_split, cross_val_score, GridSearchCV
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_absolute_error, r2_score
 
-# --- 1. FUNCIONES DE APOYO ---
-
+# --- 1. CARGA Y LIMPIEZA ---
 def cargar_datos():
-    ruta_script = os.path.dirname(os.path.abspath(__file__))
-    ruta_csv = os.path.join(ruta_script, "..", "data", "empleados.csv")
-    print(f" Intentando abrir: {ruta_csv}")
-    return pd.read_csv(ruta_csv)
+    ruta = os.path.join(os.path.dirname(__file__), "..", "data", "empleados.csv")
+    return pd.read_csv(ruta)
 
+# --- 2. FEATURE ENGINEERING (Día 21) ---
 def preparar_datos(df):
-    df = pd.get_dummies(df, columns=["departamento"])
+    # Creamos categorías de edad para ayudar al modelo
+    df["edad_grupo"] = pd.cut(
+        df["edad"],
+        bins=[0, 25, 40, 100],
+        labels=["Joven", "Adulto", "Senior"]
+    )
+    # One-Hot Encoding para departamentos y grupos de edad
+    df = pd.get_dummies(df, columns=["departamento", "edad_grupo"])
+    
     X = df.drop(columns=["nombre", "salario"])
     y = df["salario"]
-    return train_test_split(X, y, test_size=0.2, random_state=42)
+    return train_test_split(X, y, test_size=0.3, random_state=42)
 
-def entrenar_modelo(X_train, y_train):
-    modelo = LinearRegression()
-    modelo.fit(X_train, y_train)
-    print(" Modelo entrenado correctamente")
-    return modelo
-
-def evaluar_y_reportar(modelo, X_test, y_test, X_train):
-    # Predicciones
-    pred = modelo.predict(X_test)
-    mae = mean_absolute_error(y_test, pred)
-    r2 = r2_score(y_test, pred)
+# --- 3. OPTIMIZACIÓN CON GRID SEARCH Y CV  ---
+def optimizar_modelo(X_train, y_train):
+    print("\n Iniciando búsqueda del mejor modelo (GridSearchCV + CV)...")
     
-    # 🥉 3. Mostrar importancia de variables en consola
-    print(f"\n Evaluación del modelo:")
-    print(f"MAE: {mae:.2f}")
-    print(f"R2: {r2:.2f}")
+    modelo_base = RandomForestRegressor(random_state=42)
     
-    print("\n Análisis de Coeficientes (Importancia):")
-    for col, coef in zip(X_train.columns, modelo.coef_):
-        print(f"🔹 {col}: {coef:.2f}")
-
-    #  4. Guardar resultados técnicos en un archivo TXT
-    directorio_src = os.path.dirname(os.path.abspath(__file__))
-    ruta_reporte = os.path.join(directorio_src, "..", "data", "resultados_modelo.txt")
+    # Definimos la malla de hiperparámetros
+    param_grid = {
+        "n_estimators": [50, 100, 200],
+        "max_depth": [None, 10, 20],
+        "min_samples_split": [2, 5, 10]
+    }
     
-    with open(ruta_reporte, "w", encoding="utf-8") as f:
-        f.write("REPORTE DE ENTRENAMIENTO\n")
-        f.write("-" * 25 + "\n")
-        f.write(f"Métrica MAE: {mae:.2f}\n")
-        f.write(f"Métrica R2: {r2:.2f}\n")
-        f.write("\nImportancia de variables (Coeficientes):\n")
-        for col, coef in zip(X_train.columns, modelo.coef_):
-            f.write(f"{col}: {coef:.2f}\n")
-
-    print(f"\n Reporte técnico guardado en: {ruta_reporte}")
-    return mae, r2
-
-def guardar_modelo(modelo):
-    directorio_src = os.path.dirname(os.path.abspath(__file__))
-    carpeta_data = os.path.join(directorio_src, "..", "data")
+    # GridSearch aplica Cross Validation (cv=5) internamente
+    grid = GridSearchCV(
+        estimator=modelo_base,
+        param_grid=param_grid,
+        cv=5,
+        scoring="r2",
+        n_jobs=-1
+    )
     
-    if not os.path.exists(carpeta_data):
-        os.makedirs(carpeta_data)
-    
-    ruta_final = os.path.join(carpeta_data, "modelo_salarios.pkl")
-    joblib.dump(modelo, ruta_final)
-    
-    print("-" * 30)
-    print(f"¡ÉXITO! Modelo guardado en: {ruta_final}")
-    print("-" * 30)
+    grid.fit(X_train, y_train)
+    print(f" Mejores parámetros: {grid.best_params_}")
+    return grid.best_estimator_
 
-def cargar_modelo():
-    directorio_src = os.path.dirname(os.path.abspath(__file__))
-    ruta_archivo = os.path.join(directorio_src, "..", "data", "modelo_salarios.pkl")
-    if not os.path.exists(ruta_archivo):
-        raise FileNotFoundError(f"No existe el archivo: {ruta_archivo}")
-    return joblib.load(ruta_archivo)
-
-def predecir_salario(modelo):
-    print("\n--- SIMULADOR DE PREDICCIÓN ---")
-    try:
-        edad = int(input("Introduce la Edad: "))
-        depto = input("Departamento (IT, Ventas, Marketing): ").strip().capitalize()
-
-        nuevo = {
-            "edad": edad,
-            "departamento_IT": 0,
-            "departamento_Marketing": 0,
-            "departamento_Ventas": 0
-        }
-
-        col_buscada = f"departamento_{depto}"
-        if col_buscada in nuevo:
-            nuevo[col_buscada] = 1
-        else:
-            print(f" El departamento '{depto}' no se reconoce, se usará base 0.")
-
-        nuevo_df = pd.DataFrame([nuevo])
-        pred = modelo.predict(nuevo_df)
-        print(f" Salario estimado para {depto}: ${pred[0]:.2f}")
-    except ValueError:
-        print(" Error: Por favor introduce un número válido para la edad.")
-
-# --- 2. MOTOR PRINCIPAL ---
-
+# --- 4. MOTOR PRINCIPAL ---
 def main():
-    # 1. Cargar y preparar
+    # A. Cargar y Preparar
     df = cargar_datos()
     X_train, X_test, y_train, y_test = preparar_datos(df)
+    
+    # B. Escalado (Fundamental para producción)
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+    
+    # C. Optimizar y Entrenar
+    mejor_modelo = optimizar_modelo(X_train_scaled, y_train)
+    
+    # D. Evaluación Final (El momento de la verdad)
+    predicciones = mejor_modelo.predict(X_test_scaled)
+    r2 = r2_score(y_test, predicciones)
+    mae = mean_absolute_error(y_test, predicciones)
+    
+    print(f"\n RESULTADOS FINALES:")
+    print(f"R² Score: {r2:.4f}")
+    print(f"Error Promedio (MAE): ${mae:.2f}")
 
-    # 2. Entrenar y Evaluar (con los nuevos reportes)
-    modelo_entrenado = entrenar_modelo(X_train, y_train)
-    evaluar_y_reportar(modelo_entrenado, X_test, y_test, X_train)
-
-    # 3. Guardar
-    guardar_modelo(modelo_entrenado)
-
-    # 4. Prueba de carga y predicción local
-    modelo_cargado = cargar_modelo()
-    predecir_salario(modelo_cargado)
+    # E. Guardar Activos
+    ruta_data = os.path.join(os.path.dirname(__file__), "..", "data")
+    joblib.dump(mejor_modelo, os.path.join(ruta_data, "modelo_salarios.pkl"))
+    joblib.dump(scaler, os.path.join(ruta_data, "scaler_salarios.pkl"))
+    print("\n Modelo y Escalador guardados. ¡Listo para la API!")
 
 if __name__ == "__main__":
     main()
